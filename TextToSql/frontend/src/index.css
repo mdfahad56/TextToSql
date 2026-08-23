@@ -838,3 +838,14 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: 100px;
 }
+.video-placeholder {
+  width: 100%;
+  overflow: hidden;
+  border-radius: 20px;
+}
+
+.video-placeholder video {
+  width: 100%;
+  height: auto;
+  display: block;
+}

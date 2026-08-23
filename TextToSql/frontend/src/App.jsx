@@ -115,26 +115,26 @@ function App() {
 
 
         {/* RIGHT — VIDEO */}
-        <section className="video-container" id="demo">
+        {/* RIGHT — VIDEO */}
+<section className="video-container" id="demo">
 
-          <div className="video-header">
-            <span>01</span>
-            <span>HOW IT WORKS</span>
-          </div>
+  <div className="video-header">
+    <span>01</span>
+    <span>HOW IT WORKS</span>
+  </div>
 
-          <div className="video-placeholder">
+  <div className="video-placeholder">
+    <video
+      src="/texttosql.mp4"
+      autoPlay
+      muted
+      loop
+      playsInline
+      controls
+    />
+  </div>
 
-            <div className="play-button">
-              ▶
-            </div>
-
-            <p>
-              See how Text-to-SQL works
-            </p>
-
-          </div>
-
-        </section>
+</section>
 
       </main>
 
