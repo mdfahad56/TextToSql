@@ -1,6 +1,10 @@
 
 import { useEffect, useState } from "react";
 
+// Hosted visitors use the isolated sample API. Local development retains FastAPI and Gemini.
+const demo = window.location.hostname.endsWith('.vercel.app');
+const examples = ['Show products above 2000', 'Average price by category', 'Top 3 most expensive products'];
+
 function App() {
 
   const [question, setQuestion] = useState("");
@@ -42,11 +46,11 @@ function App() {
         <div className="nav-links">
           <a href="#how-it-works">How it works</a>
           <a href="#demo">Demo</a>
-          <a href="#about">About</a>
+          <a href={demo ? "https://github.com/mdfahad56/TextToSql" : "#about"}>About</a>
         </div>
 
      <div className="nav-actions">
-  {user ? (
+  {demo ? <a href="#query" className="signin-button">Try demo</a> : user ? (
   <div className="user-menu">
     <span className="user-name">
       Hi, {user.name}
@@ -92,7 +96,7 @@ function App() {
         <section className="hero-content">
 
           <p className="eyebrow">
-            AI POWERED • TEXT TO SQL
+            {demo ? "LIVE DEMO • SAMPLE PRODUCTS" : "AI POWERED • TEXT TO SQL"}
           </p>
 
           <h1>
@@ -103,11 +107,10 @@ function App() {
 
           <p className="hero-description">
             Ask questions in plain English.
-            Let AI turn your words into SQL,
-            validate the query, and return the answer.
+            {demo ? 'Explore 10 sample products with rule-based queries. No account needed.' : 'Let AI turn your words into SQL, validate the query, and return the answer.'}
           </p>
 
-          <button className="primary-button">
+          <button className="primary-button" onClick={() => document.querySelector(".query-box textarea")?.focus()}>
             Start querying →
           </button>
 
@@ -139,7 +142,7 @@ function App() {
       </main>
 
       {/* QUERY SECTION */}
-<section className="query-section">
+<section className="query-section" id="query">
 
   <div className="query-intro">
     <span className="section-number">02</span>
@@ -163,6 +166,11 @@ function App() {
       <span>TEXT → SQL</span>
     </div>
 
+    {demo && <div style={{display:'flex', gap:8, flexWrap:'wrap', margin:'14px 0'}}>
+      {examples.map(example => <button key={example} type="button"
+        style={{border:'1px solid #798794',borderRadius:16,background:'transparent',color:'inherit',padding:'6px 10px',cursor:'pointer'}}
+        onClick={() => {setQuestion(example);setError('');}}>{example}</button>)}
+    </div>}
     <textarea
   placeholder="e.g. Show products where price is greater than 2000"
   rows="4"
@@ -173,7 +181,7 @@ function App() {
     <div className="query-footer">
 
       <span className="hint">
-        Ask anything about your database
+        {demo ? "Products · price · category · stock" : "Ask anything about your database"}
       </span>
 
 <button
@@ -192,7 +200,7 @@ onClick={async () => {
   try {
     const token = localStorage.getItem("token");
 
-    if (!token) {
+    if (!demo && !token) {
       setLoading(false);
       setError("Please sign in to use Text-to-SQL.");
       setShowSignin(true);
@@ -201,12 +209,12 @@ onClick={async () => {
 
 
 const response = await fetch(
-  "http://127.0.0.1:8000/api/query",
+  demo ? "/api/query" : "http://127.0.0.1:8000/api/query",
   {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "Authorization": `Bearer ${token}`,
+      ...(!demo && { Authorization: `Bearer ${token}` }),
     },
     body: JSON.stringify({
       question: question,
@@ -349,7 +357,7 @@ const response = await fetch(
   ) : (
 
     <div className="empty-results">
-      Query results will appear here.
+      {sql ? 'No matching products.' : 'Query results will appear here.'}
     </div>
 
   )}
@@ -379,7 +387,7 @@ const response = await fetch(
           <span>02</span>
           <h3>Generate</h3>
           <p>
-            Gemini converts your question into SQL.
+            {demo ? 'Rules translate product questions into SQL. The full local version uses Gemini.' : 'Gemini converts your question into SQL.'}
           </p>
         </div>
 
