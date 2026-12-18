@@ -1,5 +1,9 @@
 # Text-to-SQL Generator
 
+**[Try the live demo](https://text-to-sql-phi.vercel.app/#query)** · No sign-in required. Select “Top 3 most expensive products” and click **Generate SQL** to see the query and results. The [demo API](TextToSql/frontend/api/query.py) uses rules and 10 sample products in SQLite.
+
+## Local Gemini version
+
 ![React](https://img.shields.io/badge/React-17263C?style=flat-square&logo=react&logoColor=white) ![FastAPI](https://img.shields.io/badge/FastAPI-17263C?style=flat-square&logo=fastapi&logoColor=white) ![Gemini](https://img.shields.io/badge/Gemini-17263C?style=flat-square&logo=gemini&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-17263C?style=flat-square&logo=sqlite&logoColor=white)
 
 Ask **“Which three products are the most expensive?”** and see the matching rows without writing SQL. The React app sends your question to FastAPI, which asks Gemini for SQLite syntax and runs the validated query locally.
