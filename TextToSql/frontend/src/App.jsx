@@ -1,669 +1,328 @@
+import { useEffect, useRef, useState } from 'react'
 
-import { useEffect, useState } from "react";
+const examples = [
+  'Which five categories sold the most units?',
+  'Show the ten most expensive products',
+  'Count customers by country',
+]
 
-function App() {
+async function api(route, body) {
+  const response = await fetch('/api/' + route, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'Content-Type': 'application/json', 'X-Text2SQL': '1' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(35000),
+  }).catch(() => { throw new Error('Could not reach the server. Please try again.') })
+  const data = await response.json().catch(() => null)
+  if (!response.ok || !data) {
+    throw Object.assign(new Error(data?.detail || 'Service unavailable. Please try again.'), { status: response.status })
+  }
+  return data
+}
 
-  const [question, setQuestion] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [sql, setSql] = useState("");
-  const [results, setResults] = useState([]);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+let googleScript
 
-  const [showSignup, setShowSignup] = useState(false);
-  const [showSignin, setShowSignin] = useState(false);
+function loadGoogle() {
+  if (!googleScript) {
+    googleScript = new Promise((resolve, reject) => {
+      const script = document.createElement('script')
+      script.src = 'https://accounts.google.com/gsi/client'
+      script.async = true
+      script.onload = () => resolve(window.google.accounts.id)
+      script.onerror = () => {
+        googleScript = null
+        script.remove()
+        reject(new Error('Google sign-in could not load. Try email instead.'))
+      }
+      document.head.append(script)
+    })
+  }
+  return googleScript
+}
 
-  const [signupName, setSignupName] = useState("");
-  const [signupEmail, setSignupEmail] = useState("");
-  const [signupPassword, setSignupPassword] = useState("");
-
-  const [signinEmail, setSigninEmail] = useState("");
-  const [signinPassword, setSigninPassword] = useState("");
-
-  const [user, setUser] = useState(null);
-
-
-  // 👇 PUT IT HERE
+function GoogleButton({ clientId, oneTap, onCredential }) {
+  const container = useRef(null)
+  const [message, setMessage] = useState('Loading Google sign-in…')
   useEffect(() => {
-    const savedUser = localStorage.getItem("user");
-
-    if (savedUser) {
-      setUser(JSON.parse(savedUser));
+    let active = true
+    let cancelPrompt
+    async function setup() {
+      try {
+        const google = await loadGoogle()
+        if (!active) return
+        const { nonce } = await api('google/challenge', {})
+        if (!active) return
+        google.initialize({
+          client_id: clientId, nonce, ux_mode: 'popup', auto_select: false,
+          use_fedcm_for_prompt: true,
+          use_fedcm_for_button: true,
+          prompt_parent_id: 'google-one-tap',
+          callback: ({ credential }) => {
+            if (active) onCredential(credential)
+          },
+        })
+        google.renderButton(container.current, {
+          theme: 'filled_black', size: 'large', text: 'continue_with',
+          width: Math.min(360, container.current.clientWidth),
+        })
+        setMessage('')
+        if (oneTap && location.protocol === 'https:' && !container.current.closest('dialog').querySelector('input:focus')) {
+          cancelPrompt = () => google.cancel()
+          google.prompt()
+        }
+      } catch (err) {
+        if (active) setMessage(err.message)
+      }
     }
-  }, []);
-
-  return (
-    <div className="app">
-
-      {/* NAVBAR */}
-      <nav className="navbar">
-        <div className="logo">TEXT<span>2</span>SQL</div>
-
-        <div className="nav-links">
-          <a href="#how-it-works">How it works</a>
-          <a href="#demo">Demo</a>
-          <a href="#about">About</a>
-        </div>
-
-     <div className="nav-actions">
-  {user ? (
-  <div className="user-menu">
-    <span className="user-name">
-      Hi, {user.name}
-    </span>
-
-    <button
-      className="signin-button"
-      onClick={() => {
-        setUser(null);
-        localStorage.removeItem("user");
-        localStorage.removeItem("token");
-        setSuccess("");
-      }}
-    >
-      Logout
-    </button>
-  </div>
-) : (
-  <div className="nav-actions">
-    <button
-      className="signin-button"
-      onClick={() => setShowSignin(true)}
-    >
-      Sign In
-    </button>
-
-    <button
-      className="signup-button"
-      onClick={() => setShowSignup(true)}
-    >
-      Sign Up →
-    </button>
-  </div>
-)}
-      </div>
-</nav>
-
-
-      {/* HERO */}
-      <main className="hero">
-
-        {/* LEFT — TEXT */}
-        <section className="hero-content">
-
-          <p className="eyebrow">
-            AI POWERED • TEXT TO SQL
-          </p>
-
-          <h1>
-            Talk to your
-            <br />
-            <span>database.</span>
-          </h1>
-
-          <p className="hero-description">
-            Ask questions in plain English.
-            Let AI turn your words into SQL,
-            validate the query, and return the answer.
-          </p>
-
-          <button className="primary-button">
-            Start querying →
-          </button>
-
-        </section>
-
-
-        {/* RIGHT — VIDEO */}
-        {/* RIGHT — VIDEO */}
-<section className="video-container" id="demo">
-
-  <div className="video-header">
-    <span>01</span>
-    <span>HOW IT WORKS</span>
-  </div>
-
-  <div className="video-placeholder">
-    <video
-      src="/texttosql.mp4"
-      autoPlay
-      muted
-      loop
-      playsInline
-      controls
-    />
-  </div>
-
-</section>
-
-      </main>
-
-      {/* QUERY SECTION */}
-<section className="query-section">
-
-  <div className="query-intro">
-    <span className="section-number">02</span>
-
-    <h2>
-      Ask your
-      <br />
-      <span>database.</span>
-    </h2>
-
-    <p>
-      Describe what you want to know in plain English.
-      Text2SQL will generate the SQL query for you.
-    </p>
-  </div>
-
-  <div className="query-box">
-
-    <div className="query-label">
-      <span>YOUR QUESTION</span>
-      <span>TEXT → SQL</span>
-    </div>
-
-    <textarea
-  placeholder="e.g. Show products where price is greater than 2000"
-  rows="4"
-  value={question}
-  onChange={(e) => setQuestion(e.target.value)}
-/>
-
-    <div className="query-footer">
-
-      <span className="hint">
-        Ask anything about your database
-      </span>
-
-<button
-  className="generate-button"
-onClick={async () => {
-  if (!question.trim()) {
-    setError("Please enter a question.");
-    return;
-  }
-
-  setLoading(true);
-  setSql("");
-  setResults([]);
-  setError("");
-
-  try {
-    const token = localStorage.getItem("token");
-
-    if (!token) {
-      setLoading(false);
-      setError("Please sign in to use Text-to-SQL.");
-      setShowSignin(true);
-      return;
+    setup()
+    return () => {
+      active = false
+      cancelPrompt?.()
     }
-
-
-const response = await fetch(
-  "http://127.0.0.1:8000/api/query",
-  {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Authorization": `Bearer ${token}`,
-    },
-    body: JSON.stringify({
-      question: question,
-    }),
-  }
-);
-
-      const data = await response.json();
-
-      console.log("Backend response:", data);
-
-      if (!data.success) {
-
-  if (
-    data.error === "Authentication required." ||
-    data.error === "Invalid or expired token."
-  ) {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-
-    setUser(null);
-    setError("Your session has expired. Please sign in again.");
-    setShowSignin(true);
-
-    return;
-  }
-
-  setError(data.error || "Something went wrong.");
-  return;
+  }, [clientId, oneTap, onCredential])
+  return <>
+    <div id="google-one-tap" />
+    <div className="google-button" ref={container} />
+    {message && <small role="status">{message}</small>}
+  </>
 }
 
-      setSql(data.sql);
-      setResults(data.results);
+function Account({ mode, switchMode, signedIn, googleConfig }) {
+  const dialog = useRef(null)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const signup = mode === 'signup'
+  useEffect(() => {
+    const node = dialog.current
+    node.showModal()
+    return () => node.close()
+  }, [])
 
+  async function authenticate(route, body) {
+    if (pending) return
+    setPending(true)
+    setError('')
+    try {
+      const data = await api(route, body)
+      signedIn(data.user)
     } catch (err) {
-      console.error("Backend error:", err);
-
-      setError(
-        "Unable to connect to the backend."
-      );
-
+      setError(err.message)
     } finally {
-      setLoading(false);
+      setPending(false)
     }
-  }}
->
-  {loading ? "Generating..." : "Generate SQL →"}
-</button>
-{error && (
-  <div className="error-message">
-    <span>⚠</span>
-
-    <div>
-      <strong>Login failed</strong>
-      <p>{error}</p>
-    </div>
-
-  </div>
-)}
-
-    </div>
-
-  </div>
-
-</section>
-
-{/* RESULTS SECTION */}
-<section className="results-section">
-
-  <div className="results-header">
-    <div>
-      <span className="section-number">03</span>
-
-      <h2>
-        From words
-        <br />
-        <span>to data.</span>
-      </h2>
-    </div>
-
-    <p>
-      See exactly what SQL was generated
-      and explore the returned data.
-    </p>
-  </div>
-
-
-  <div className="results-grid">
-
-    {/* GENERATED SQL */}
-    <div className="result-panel">
-
-      <div className="panel-header">
-        <span>GENERATED SQL</span>
-        <span>SQLITE</span>
-      </div>
-
-   <div className="code-preview">
-  {sql ? (
-    <pre>{sql}</pre>
-  ) : (
-    <span className="empty-state">
-      Your generated SQL will appear here.
-    </span>
-  )}
-</div>
-
-    </div>
-
-
-    {/* RESULTS */}
-    <div className="result-panel">
-
-      <div className="panel-header">
-        <span>QUERY RESULTS</span>
-        <span>3 ROWS</span>
-      </div>
-<div className="table-preview">
-
-  {results.length > 0 ? (
-
-    <>
-      <div className="table-row table-heading">
-        {Object.keys(results[0]).map((column) => (
-          <span key={column}>{column}</span>
-        ))}
-      </div>
-
-      {results.map((row, index) => (
-        <div className="table-row" key={index}>
-          {Object.values(row).map((value, i) => (
-            <span key={i}>
-              {String(value)}
-            </span>
-          ))}
-        </div>
-      ))}
-    </>
-
-  ) : (
-
-    <div className="empty-results">
-      Query results will appear here.
-    </div>
-
-  )}
-
-</div>
-
-    </div>
-
-  </div>
-
-</section>
-
-
-
-      {/* BOTTOM INFO */}
-      <section className="features" id="how-it-works">
-
-        <div className="feature">
-          <span>01</span>
-          <h3>Ask</h3>
-          <p>
-            Ask your database questions using natural language.
-          </p>
-        </div>
-
-        <div className="feature">
-          <span>02</span>
-          <h3>Generate</h3>
-          <p>
-            Gemini converts your question into SQL.
-          </p>
-        </div>
-
-        <div className="feature">
-          <span>03</span>
-          <h3>Validate</h3>
-          <p>
-            Queries are checked before execution.
-          </p>
-        </div>
-
-        <div className="feature">
-          <span>04</span>
-          <h3>Explore</h3>
-          <p>
-            Get your database results instantly.
-          </p>
-        </div>
-
-      </section>
-      
-{/* Success Message */}
-{success && (
-  <div className="success-message">
-    <span>✓</span>
-
-    <div>
-      <strong>Account created successfully</strong>
-      <p>Your account is ready. You can now sign in.</p>
-    </div>
-  </div>
-)}
-
-
-
-{/* Signup Modal */}
-
-
-   {showSignup && (
-  <div
-    className="signup-overlay"
-    onClick={() => setShowSignup(false)}
-  >
-    <div
-      className="signup-modal"
-      onClick={(e) => e.stopPropagation()}
-    >
-
-      <button
-        className="close-button"
-        onClick={() => setShowSignup(false)}
-      >
-        ×
-      </button>
-
-      <span className="section-number">
-        JOIN TEXT2SQL
-      </span>
-
-      <h2>
-        Create your
-        <br />
-        <span>account.</span>
-      </h2>
-
-      <p className="signup-description">
-        Create an account to start querying your
-        database with natural language.
-      </p>
-
-      <input
-        type="text"
-        placeholder="Your name"
-        value={signupName}
-        onChange={(e) => setSignupName(e.target.value)}
-      />
-
-      <input
-        type="email"
-        placeholder="Email address"
-        value={signupEmail}
-        onChange={(e) => setSignupEmail(e.target.value)}
-      />
-
-     <input
-       type="password"
-       placeholder="Password"
-       value={signupPassword}
-       onChange={(e) => setSignupPassword(e.target.value)}
-    />
-
-      {error && (
-  <div className="error-message">
-    <span>⚠</span>
-
-    <div>
-      <strong>Login failed</strong>
-      <p>{error}</p>
-    </div>
-  </div>
-)}
-
-<button
-  className="modal-signup-button"
-  onClick={async () => {
-
-    setError("");
-
-    if (!signinEmail.trim() || !signinPassword) {
-      setError("Please enter your email and password.");
-      return;
-    }
-
-    try {
-
-      const response = await fetch(
-        "http://127.0.0.1:8000/api/signup",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            name: signupName,
-            email: signupEmail,
-            password: signupPassword,
-          }),
-        }
-      );
-
-      const data = await response.json();
-
-      console.log("Signup response:", data);
-
-      if (!data.success) {
-        setError(data.error || "Signup failed.");
-        return;
-      }
-
-   setUser(data.user);
-  setSuccess(`Welcome back, ${data.user.name}!`);
-
-setShowSignin(false);
-
-      setSignupName("");
-      setSignupEmail("");
-      setSignupPassword("");
-
-    } catch (err) {
-
-      console.error("Signup error:", err);
-
-      setError("Unable to connect to the backend.");
-
-    }
-  }}
->
-  Create Account →
-</button>
-
-    </div>
-  </div>
-)}
-{/* Sign In Modal */}
-{showSignin && (
-  <div
-    className="signup-overlay"
-    onClick={() => setShowSignin(false)}
-  >
-    <div
-      className="signup-modal"
-      onClick={(e) => e.stopPropagation()}
-    >
-
-      <button
-        className="close-button"
-        onClick={() => setShowSignin(false)}
-      >
-        ×
-      </button>
-
-      <span className="section-number">
-        WELCOME BACK
-      </span>
-
-      <h2>
-        Sign
-        <br />
-        <span>in.</span>
-      </h2>
-
-      <p className="signup-description">
-        Sign in to continue querying your database
-        with natural language.
-      </p>
-
-      <input
-        type="email"
-        placeholder="Email address"
-        value={signinEmail}
-        onChange={(e) => setSigninEmail(e.target.value)}
-      />
-
-      <input
-        type="password"
-        placeholder="Password"
-        value={signinPassword}
-        onChange={(e) => setSigninPassword(e.target.value)}
-      />
-
-     <button
-  className="modal-signup-button"
-  onClick={async () => {
-
-    setError("");
-
-    if (!signinEmail.trim() || !signinPassword) {
-      setError("Please enter your email and password.");
-      return;
-    }
-
-    try {
-
-      const response = await fetch(
-        "http://127.0.0.1:8000/api/login",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            email: signinEmail,
-            password: signinPassword,
-          }),
-        }
-      );
-
-      const data = await response.json();
-
-      console.log("Login response:", data);
-
-      if (!data.success) {
-        setError(data.error || "Login failed.");
-        return;
-      }
-
-setUser(data.user);
-
-localStorage.setItem(
-  "user",
-  JSON.stringify(data.user)
-);
-
-localStorage.setItem(
-  "token",
-  data.token
-);
-
-setSuccess(`Welcome back, ${data.user.name}!`);
-
-     setShowSignin(false);
-
-      setSigninEmail("");
-      setSigninPassword("");
-
-    } catch (err) {
-
-      console.error("Login error:", err);
-
-      setError("Unable to connect to the backend.");
-
-    }
-  }}
->
-  Sign In →
-</button>
-
-    </div>
-  </div>
-)}
-
-   
-    </div>
-  );
+  }
+  return <dialog ref={dialog} aria-labelledby="account-title"
+    onCancel={e => pending ? e.preventDefault() : switchMode(null)}>
+    <button className="close" aria-label="Close" disabled={pending} onClick={() => switchMode(null)}>×</button>
+    <Brand />
+    <h2 id="account-title">{signup ? 'Create account' : 'Welcome back'}</h2>
+    <p>{signup ? 'Get access to the sample database.' : 'Sign in to run your questions.'}</p>
+    {googleConfig.googleClientId && !pending && <>
+      <GoogleButton clientId={googleConfig.googleClientId} oneTap={!signup}
+        onCredential={credential => authenticate('google', { credential })} />
+      <div className="divider">or use email</div>
+    </>}
+    {!googleConfig.googleClientId && googleConfig.development &&
+      <small className="google-setup">Google sign-in needs a Google OAuth client ID.</small>}
+    <form onFocus={event => {
+      if (event.target.matches('input')) window.google?.accounts?.id?.cancel()
+    }} onSubmit={event => {
+      event.preventDefault()
+      authenticate(mode, Object.fromEntries(new FormData(event.currentTarget)))
+    }}>
+      {signup && <label>Name<input name="name" autoComplete="name" maxLength={80} required /></label>}
+      <label>Email<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
+      <label>Password<input name="password" type="password" autoComplete={signup ? 'new-password' : 'current-password'}
+        minLength={signup ? 12 : 1} maxLength={256} required /></label>
+      {signup && <small>Use at least 12 characters.</small>}
+      {error && <p role="alert">{error}</p>}
+      <button className="primary" disabled={pending}>{pending ? 'Please wait…' : signup ? 'Create account →' : 'Sign in →'}</button>
+    </form>
+    <button className="switch" disabled={pending} onClick={() => switchMode(signup ? 'login' : 'signup')}>
+      {signup ? 'Already registered? Sign in' : 'New here? Create an account'}
+    </button>
+  </dialog>
 }
 
-export default App;
+function Brand() {
+  return <span className="brand"><img src="/favicon.svg" alt="" width="30" height="30" />Text<span>2</span>SQL</span>
+}
+
+function Preview() {
+  return <div className="preview">
+    <div className="bar"><span><i /> Sample query</span><span>SQLite</span></div>
+    <div className="snippet">
+      <code><b>SELECT</b> product_category, <em>SUM</em>(product_quantity) <b>AS</b> units<br/>
+        <b>FROM</b> orders<br/><b>GROUP BY</b> product_category<br/><b>ORDER BY</b> units <b>DESC LIMIT</b> 5;</code>
+    </div>
+    <div className="chart">
+      <div className="bar"><span>Units sold</span><span>Example data</span></div>
+      {[['Electronics', 284], ['Home', 212], ['Clothing', 167], ['Sports', 113], ['Books', 78]].map(([name, value]) =>
+        <div className="metric" key={name}><span>{name}</span><meter min="0" max="300" value={value} aria-label={name}/><strong>{value}</strong></div>)}
+    </div>
+  </div>
+}
+
+function Results({ result }) {
+  const [notice, setNotice] = useState('')
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(result.sql)
+      setNotice('Copied')
+    } catch {
+      setNotice('Select the SQL to copy it manually.')
+    }
+  }
+  return <section className="results" aria-label="Query results">
+    <div className="bar"><h3>Generated SQL</h3><button onClick={copy}>Copy SQL</button></div>
+    <small role="status">{notice}</small>
+    <pre>{result.sql}</pre>
+    <div className="bar"><h3>Results</h3><span role="status">{result.truncated ? 'First 100 rows' : result.row_count + (result.row_count === 1 ? ' row' : ' rows')}</span></div>
+    {result.row_count ? <div className="scroll" role="region" aria-label="Scrollable results" tabIndex={0}>
+      <table><thead><tr>{result.columns.map(c => <th scope="col" key={c}>{c}</th>)}</tr></thead>
+        <tbody>{result.results.map((row, index) => <tr key={index}>
+          {result.columns.map(c => <td key={c}>{row[c] ?? 'NULL'}</td>)}
+        </tr>)}</tbody>
+      </table>
+    </div> : <p>No matching rows. Try a broader question.</p>}
+  </section>
+}
+
+export default function App() {
+  const [user, setUser] = useState(null)
+  const [checking, setChecking] = useState(true)
+  const [mode, setMode] = useState(null)
+  const [question, setQuestion] = useState('')
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState('')
+  const [sessionError, setSessionError] = useState('')
+  const [googleConfig, setGoogleConfig] = useState({})
+  const [busy, setBusy] = useState(false)
+  const input = useRef(null)
+
+  useEffect(() => {
+    let active = true
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+    api('session').then(data => {
+      if (active) {
+        setUser(data.user)
+        setGoogleConfig({ googleClientId: data.googleClientId, development: data.development })
+      }
+    })
+      .catch(err => { if (active) setSessionError(err.message) })
+      .finally(() => { if (active) setChecking(false) })
+    return () => { active = false }
+  }, [])
+
+  async function logout() {
+    setChecking(true)
+    try {
+      await api('logout', {})
+      setUser(null)
+      setResult(null)
+      setQuestion('')
+      setError('')
+      setSessionError('')
+    } catch (err) {
+      setSessionError(err.message)
+    } finally {
+      setChecking(false)
+    }
+  }
+
+  async function run(event) {
+    event.preventDefault()
+    if (busy || checking) return
+    if (!question.trim()) return setError('Enter a question or choose an example.')
+    if (!user) return setMode('login')
+    setBusy(true)
+    setResult(null)
+    setError('')
+    try {
+      setResult(await api('query', { question }))
+    } catch (err) {
+      if (err.status === 401) {
+        setUser(null)
+        setMode('login')
+      }
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <>
+    <header><nav className="wrap">
+      <a href="#top"><Brand /></a>
+      <div className="links"><a href="#query">Workspace</a><a href="#demo">How it works</a></div>
+      <div className="actions">{user ? <>
+        <span className="name">{user.name}</span><button disabled={busy || checking} onClick={logout}>Sign out</button>
+      </> : <>
+        <button disabled={checking} onClick={() => setMode('login')}>Sign in</button>
+        <button className="primary" disabled={checking} onClick={() => setMode('signup')}>Sign up ↗</button>
+      </>}</div>
+    </nav></header>
+    {sessionError && <p className="wrap" role="alert">{sessionError}</p>}
+    <main>
+      <section className="hero wrap">
+        <div>
+          <div className="tag"><i/> Natural language to SQL</div>
+          <h1>Talk to your<br/><span>database.</span></h1>
+          <p>Ask a question in plain English. See the SQL behind the answer and explore the results in a table.</p>
+          <div className="cta"><a className="primary" href="#query">Start querying →</a><a href="#demo">▷ Watch demo</a></div>
+        </div>
+        <Preview />
+      </section>
+      <section id="query"><div className="wrap workspace">
+        <div>
+          <div className="tag">01 / Workspace</div>
+          <h2>Ask your database.</h2>
+          <p>Explore products, orders and customer locations in the sample store.</p>
+          <div className="examples">
+            {examples.map(q => <button key={q} disabled={busy} onClick={() => {
+              setQuestion(q)
+              setError('')
+              setResult(null)
+              input.current.focus()
+            }}>{q}<span>↗</span></button>)}
+          </div>
+        </div>
+        <form className="composer" onSubmit={run}>
+          <div className="bar"><label htmlFor="question">Your question</label><span>Read-only</span></div>
+          <textarea id="question" ref={input} value={question} onChange={e => {
+            setQuestion(e.target.value)
+            setResult(null)
+            setError('')
+          }} onKeyDown={e => {
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) e.currentTarget.form.requestSubmit()
+          }} disabled={busy} maxLength={1000} placeholder="Which products cost more than 2,000?" />
+          <small>Questions go to Google Gemini. Leave out private information.</small>
+          {error && <p role="alert">{error}</p>}
+          <div className="bar">
+            <small>{question.length} / 1000</small>
+            <button className="primary" disabled={busy || checking}>{busy ? 'Generating…' : user ? 'Generate SQL →' : 'Sign in to query →'}</button>
+          </div>
+        </form>
+        {result && <Results result={result}/>}
+      </div></section>
+      <section className="wrap demo" id="demo">
+        <div>
+          <div className="tag">02 / How it works</div>
+          <h2>From words to data.</h2>
+          <p>Gemini turns your question into SQL. The server checks which tables and columns the query can read, then returns up to 100 rows.</p>
+          <p>Review the generated SQL before relying on an answer.</p>
+        </div>
+        <video controls preload="metadata" playsInline src="/texttosql.mp4" aria-label="Text2SQL walkthrough"/>
+      </section>
+    </main>
+    <footer><div className="wrap"><Brand/><a href="#top">Back to top ↑</a></div></footer>
+    {mode && <Account key={mode} mode={mode} switchMode={setMode} googleConfig={googleConfig} signedIn={account => {
+      setUser(account)
+      setSessionError('')
+      setMode(null)
+      setError('')
+      if (question) input.current.focus()
+    }}/>}
+  </>
+}
