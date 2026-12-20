@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 
-const examples = [
+const demo = window.location.hostname.endsWith('.vercel.app')
+const examples = demo ? [
+  'Show products above 2000', 'Average price by category', 'Top 3 most expensive products',
+] : [
   'Which five categories sold the most units?',
   'Show the ten most expensive products',
   'Count customers by country',
@@ -14,6 +17,7 @@ async function api(route, body) {
     signal: AbortSignal.timeout(35000),
   }).catch(() => { throw new Error('Could not reach the server. Please try again.') })
   const data = await response.json().catch(() => null)
+  if (data?.success === false) throw new Error(data.error)
   if (!response.ok || !data) {
     throw Object.assign(new Error(data?.detail || 'Service unavailable. Please try again.'), { status: response.status })
   }
@@ -190,7 +194,7 @@ function Results({ result }) {
 
 export default function App() {
   const [user, setUser] = useState(null)
-  const [checking, setChecking] = useState(true)
+  const [checking, setChecking] = useState(!demo)
   const [mode, setMode] = useState(null)
   const [question, setQuestion] = useState('')
   const [result, setResult] = useState(null)
@@ -201,6 +205,7 @@ export default function App() {
   const input = useRef(null)
 
   useEffect(() => {
+    if (demo) return
     let active = true
     localStorage.removeItem('token')
     localStorage.removeItem('user')
@@ -235,12 +240,13 @@ export default function App() {
     event.preventDefault()
     if (busy || checking) return
     if (!question.trim()) return setError('Enter a question or choose an example.')
-    if (!user) return setMode('login')
+    if (!demo && !user) return setMode('login')
     setBusy(true)
     setResult(null)
     setError('')
     try {
-      setResult(await api('query', { question }))
+      const data = await api('query', { question })
+      setResult({ ...data, columns: data.columns ?? Object.keys(data.results[0] ?? {}) })
     } catch (err) {
       if (err.status === 401) {
         setUser(null)
@@ -256,7 +262,7 @@ export default function App() {
     <header><nav className="wrap">
       <a href="#top"><Brand /></a>
       <div className="links"><a href="#query">Workspace</a><a href="#demo">How it works</a></div>
-      <div className="actions">{user ? <>
+      <div className="actions">{demo ? <a className="primary" href="#query">Try demo</a> : user ? <>
         <span className="name">{user.name}</span><button disabled={busy || checking} onClick={logout}>Sign out</button>
       </> : <>
         <button disabled={checking} onClick={() => setMode('login')}>Sign in</button>
@@ -267,7 +273,7 @@ export default function App() {
     <main>
       <section className="hero wrap">
         <div>
-          <div className="tag"><i/> Natural language to SQL</div>
+          <div className="tag"><i/> {demo ? 'Live demo · Sample products' : 'Natural language to SQL'}</div>
           <h1>Talk to your<br/><span>database.</span></h1>
           <p>Ask a question in plain English. See the SQL behind the answer and explore the results in a table.</p>
           <div className="cta"><a className="primary" href="#query">Start querying →</a><a href="#demo">▷ Watch demo</a></div>
@@ -278,7 +284,7 @@ export default function App() {
         <div>
           <div className="tag">01 / Workspace</div>
           <h2>Ask your database.</h2>
-          <p>Explore products, orders and customer locations in the sample store.</p>
+          <p>{demo ? 'Explore ten sample products by price, category or stock. No account needed.' : 'Explore products, orders and customer locations in the sample store.'}</p>
           <div className="examples">
             {examples.map(q => <button key={q} disabled={busy} onClick={() => {
               setQuestion(q)
@@ -297,11 +303,11 @@ export default function App() {
           }} onKeyDown={e => {
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) e.currentTarget.form.requestSubmit()
           }} disabled={busy} maxLength={1000} placeholder="Which products cost more than 2,000?" />
-          <small>Questions go to Google Gemini. Leave out private information.</small>
+          <small>{demo ? 'This demo uses rules to query sample products.' : 'Questions go to Google Gemini. Leave out private information.'}</small>
           {error && <p role="alert">{error}</p>}
           <div className="bar">
             <small>{question.length} / 1000</small>
-            <button className="primary" disabled={busy || checking}>{busy ? 'Generating…' : user ? 'Generate SQL →' : 'Sign in to query →'}</button>
+            <button className="primary" disabled={busy || checking}>{busy ? 'Generating…' : (demo || user) ? 'Generate SQL →' : 'Sign in to query →'}</button>
           </div>
         </form>
         {result && <Results result={result}/>}
@@ -310,7 +316,7 @@ export default function App() {
         <div>
           <div className="tag">02 / How it works</div>
           <h2>From words to data.</h2>
-          <p>Gemini turns your question into SQL. The server checks which tables and columns the query can read, then returns up to 100 rows.</p>
+          <p>{demo ? <>Rules translate product questions into SQL. The <a href="https://github.com/mdfahad56/TextToSql">local version</a> uses Gemini.</> : 'Gemini turns your question into SQL. The server checks which tables and columns the query can read, then returns up to 100 rows.'}</p>
           <p>Review the generated SQL before relying on an answer.</p>
         </div>
         <video controls preload="metadata" playsInline src="/texttosql.mp4" aria-label="Text2SQL walkthrough"/>
