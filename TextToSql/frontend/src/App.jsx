@@ -169,6 +169,19 @@ function Preview() {
 
 function Results({ result }) {
   const [notice, setNotice] = useState('')
+  const panel = useRef(null)
+  const answer = useRef(null)
+  useEffect(() => {
+    const heading = answer.current
+    const top = panel.current
+    const sqlHeight = heading.getBoundingClientRect().top - top.getBoundingClientRect().top
+    const target = sqlHeight > window.innerHeight * 0.4 ? heading : top
+    heading.focus({ preventScroll: true })
+    target.scrollIntoView({
+      block: 'start',
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    })
+  }, [result])
   async function copy() {
     try {
       await navigator.clipboard.writeText(result.sql)
@@ -177,11 +190,11 @@ function Results({ result }) {
       setNotice('Select the SQL to copy it manually.')
     }
   }
-  return <section className="results" aria-label="Query results">
+  return <section className="results" aria-label="Query results" ref={panel}>
     <div className="bar"><h3>Generated SQL</h3><button onClick={copy}>Copy SQL</button></div>
     <small role="status">{notice}</small>
     <pre>{result.sql}</pre>
-    <div className="bar"><h3>Results</h3><span role="status">{result.truncated ? 'First 100 rows' : result.row_count + (result.row_count === 1 ? ' row' : ' rows')}</span></div>
+    <div className="bar"><h3 ref={answer} tabIndex={-1}>Results</h3><span role="status">{result.truncated ? 'First 100 rows' : result.row_count + (result.row_count === 1 ? ' row' : ' rows')}</span></div>
     {result.row_count ? <div className="scroll" role="region" aria-label="Scrollable results" tabIndex={0}>
       <table><thead><tr>{result.columns.map(c => <th scope="col" key={c}>{c}</th>)}</tr></thead>
         <tbody>{result.results.map((row, index) => <tr key={index}>
@@ -189,6 +202,69 @@ function Results({ result }) {
         </tr>)}</tbody>
       </table>
     </div> : <p>No matching rows. Try a broader question.</p>}
+  </section>
+}
+
+const steps = [
+  {
+    image: 'question', title: 'Ask a question',
+    text: 'Type “Top 3 most expensive products” in the workspace and select Generate SQL.',
+    alt: 'The sample workspace with Top 3 most expensive products entered.',
+  },
+  {
+    image: 'sql', title: 'Check the SQL',
+    text: 'ORDER BY price DESC puts the highest prices first. LIMIT 3 keeps just the first three products.',
+    alt: 'Generated SQL: SELECT * FROM products ORDER BY price DESC LIMIT 3;',
+  },
+  {
+    image: 'results', title: 'Read the answer',
+    text: 'The monitor tops the list at 12,500, followed by the desk at 5,600 and the chair at 3,900.',
+    alt: 'Three product rows showing name, category, price and stock for Monitor, Desk and Chair.',
+  },
+]
+
+function Walkthrough() {
+  const [index, setIndex] = useState(0)
+  const start = useRef(null)
+  const step = steps[index]
+  function move(delta) {
+    setIndex(current => (current + delta + steps.length) % steps.length)
+  }
+  return <section className="wrap demo" id="demo" aria-label="How it works" aria-roledescription="carousel"
+    onKeyDown={event => {
+      if (event.key === 'ArrowLeft') move(-1)
+      if (event.key === 'ArrowRight') move(1)
+    }}>
+    <div>
+      <div className="tag">02 / How it works</div>
+      <h2>From words to data.</h2>
+      <p>Follow one question through the sample store.</p>
+      <div className="steps">
+        {steps.map(({ title }, i) => <button key={title} aria-current={i === index ? 'step' : undefined}
+          onClick={() => setIndex(i)}><span>0{i + 1}</span>{title}</button>)}
+      </div>
+    </div>
+    <div className="walkthrough">
+      <figure aria-live="polite" aria-atomic="true">
+        <div className="slide-image"
+          onTouchStart={e => { start.current = e.touches.length === 1 ? e.touches[0] : null }}
+          onTouchEnd={e => {
+            if (!start.current) return
+            const dx = e.changedTouches[0].clientX - start.current.clientX
+            const dy = e.changedTouches[0].clientY - start.current.clientY
+            start.current = null
+            if (Math.abs(dx) > Math.max(45, Math.abs(dy))) move(dx < 0 ? 1 : -1)
+          }}>
+          <img key={step.image} src={`/walkthrough-${step.image}.jpg`} alt={step.alt} loading="lazy" />
+        </div>
+        <figcaption>{step.text}</figcaption>
+      </figure>
+      <div className="slide-controls">
+        <small>Step {index + 1} of {steps.length}</small>
+        <button aria-label="Previous slide" onClick={() => move(-1)}>←</button>
+        <button aria-label="Next slide" onClick={() => move(1)}>→</button>
+      </div>
+    </div>
   </section>
 }
 
@@ -276,7 +352,7 @@ export default function App() {
           <div className="tag"><i/> {demo ? 'Live demo · Sample products' : 'Natural language to SQL'}</div>
           <h1>Talk to your<br/><span>database.</span></h1>
           <p>Ask a question in plain English. See the SQL behind the answer and explore the results in a table.</p>
-          <div className="cta"><a className="primary" href="#query">Start querying →</a><a href="#demo">▷ Watch demo</a></div>
+          <div className="cta"><a className="primary" href="#query">Start querying →</a><a href="#demo">How it works ↓</a></div>
         </div>
         <Preview />
       </section>
@@ -312,15 +388,7 @@ export default function App() {
         </form>
         {result && <Results result={result}/>}
       </div></section>
-      <section className="wrap demo" id="demo">
-        <div>
-          <div className="tag">02 / How it works</div>
-          <h2>From words to data.</h2>
-          <p>{demo ? <>Rules translate product questions into SQL. The <a href="https://github.com/mdfahad56/TextToSql">local version</a> uses Gemini.</> : 'Gemini turns your question into SQL. The server checks which tables and columns the query can read, then returns up to 100 rows.'}</p>
-          <p>Review the generated SQL before relying on an answer.</p>
-        </div>
-        <video controls preload="metadata" playsInline src="/texttosql.mp4" aria-label="Text2SQL walkthrough"/>
-      </section>
+      <Walkthrough />
     </main>
     <footer><div className="wrap"><Brand/><a href="#top">Back to top ↑</a></div></footer>
     {mode && <Account key={mode} mode={mode} switchMode={setMode} googleConfig={googleConfig} signedIn={account => {

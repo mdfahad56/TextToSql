@@ -103,13 +103,31 @@ textarea { margin: 18px 0 12px; min-height: 144px; resize: vertical; font-size: 
 .composer .bar:last-child { margin-top: 22px; }
 .bar button { font: 600 15px 'DM Sans', sans-serif; }
 .results { grid-column: 1/-1; }
+.results, .results h3 { scroll-margin-top: 24px; }
 pre { white-space: pre-wrap; color: #ffbd90; padding: 16px 0 24px; }
 .scroll { overflow: auto; max-height: 480px; margin-top: 14px; }
 table { border-collapse: collapse; width: 100%; text-align: left; font-size: 15px; }
 th, td { border-bottom: 1px solid var(--line); padding: 12px; min-width: 8rem; max-width: 30rem; overflow-wrap: anywhere; }
 th { position: sticky; top: 0; background: #292a28; }
-video { width: 100%; border-radius: 16px; border: 1px solid var(--line); background: black; }
-.demo p + p { margin-top: 12px; }
+.steps { margin-top: 24px; }
+.steps button {
+  display: flex; align-items: center; gap: 16px; width: 100%; padding: 14px 0;
+  border-top: 1px solid var(--line); color: var(--soft); font-weight: 600;
+}
+.steps span { font: 14px monospace; }
+.steps button:is([aria-current], :hover) { color: var(--orange); }
+.steps [aria-current]::after { content: '→'; margin-left: auto; }
+.walkthrough { border: 1px solid var(--line); border-radius: 20px; background: var(--panel); overflow: hidden; }
+.slide-image {
+  display: grid; place-items: center; aspect-ratio: 1.8; background: #131313;
+  touch-action: pan-y pinch-zoom;
+}
+.slide-image img { display: block; width: 100%; max-width: 664px; }
+.walkthrough figcaption { padding: 20px 5% 0; min-height: 5em; }
+.slide-controls { display: flex; align-items: center; gap: 10px; padding: 12px 5% 20px; }
+.slide-controls small { margin-right: auto; }
+.slide-controls button { border-radius: 50%; border: 1px solid #62625f; width: 44px; font-size: 22px; }
+.slide-controls button:hover { border-color: var(--orange); }
 dialog { width: min(440px, 93vw); margin: auto; max-height: 92dvh; color: inherit; }
 dialog::backdrop { background: #000b; backdrop-filter: blur(6px); }
 dialog h2 { margin: 26px 0 8px; font-size: clamp(30px, 8vw, 42px); }
